@@ -1,17 +1,48 @@
-# Advanced RAG System for Education & Enterprise
+# Advanced Multi-Agent RAG System
 
-A production-grade Retrieval-Augmented Generation system designed for deep understanding of academic papers, research documents, and enterprise knowledge bases.
+![CI/CD](https://github.com/yourusername/advanced-multi-agent-rag/workflows/CI/CD%20Pipeline/badge.svg)
+![Python](https://img.shields.io/badge/python-3.9%2B-blue)
+![License](https://img.shields.io/badge/license-MIT-green)
+![Docker](https://img.shields.io/badge/docker-supported-blue)
 
-## 🚀 System Overview
+A production-grade **Multi-Agent Retrieval-Augmented Generation (RAG)** system with advanced orchestration, tool use, conversation memory, and evaluation capabilities. Built with LangChain, OpenAI GPT-4, and modern AI frameworks.
 
-This is a **complete, production-ready RAG system** built by a senior AI architect. It implements enterprise-grade features including:
+## 🚀 Features
 
-- **Multi-Document Reasoning**: Cross-document synthesis and comparison
-- **Hybrid Retrieval**: Semantic + lexical search with intelligent reranking  
-- **Production Features**: Caching, monitoring, error handling, and scalability
-- **Multi-Format Support**: PDF, DOCX, HTML, Markdown, and text processing
-- **Real-time API**: FastAPI with streaming responses and batch processing
-- **Intelligent Chunking**: Structure-aware document segmentation
+### **Multi-Agent Architecture**
+- **Planning Agent**: Query decomposition and task orchestration
+- **Tool Agent**: Web search, calculations, code execution, unit conversions
+- **Synthesis Agent**: Multi-source information combination and response generation
+- **Retrieval Agent**: Advanced hybrid search with reranking
+
+### **Advanced Capabilities**
+- **Tool Use**: Web search, mathematical calculations, code execution
+- **Conversation Memory**: Persistent multi-turn conversations with SQLite storage
+- **Hallucination Detection**: LLM-based and rule-based evaluation
+- **Bias Detection**: Ethical AI monitoring and evaluation
+- **Real-time Streaming**: Server-sent events for live responses
+- **Hybrid Search**: Semantic + lexical + cross-encoder reranking
+
+### **Production Features**
+- **Multi-format Document Processing**: PDF, DOCX, Markdown, HTML, text
+- **RESTful API**: FastAPI with interactive documentation
+- **Streamlit UI**: User-friendly web interface
+- **Health Monitoring**: Comprehensive system metrics and analytics
+- **Conversation Management**: Session handling and context preservation
+- **Source Attribution**: Proper citations and confidence scoring
+
+## 🛠️ Technology Stack
+
+- **Multi-Agent Framework**: Custom orchestration with LangChain integration
+- **LLM**: OpenAI GPT-4o-mini with fallback support
+- **Embeddings**: Sentence Transformers (all-MiniLM-L6-v2)
+- **Vector Database**: ChromaDB with FAISS support
+- **Search**: Hybrid retrieval (semantic + BM25 + cross-encoder reranking)
+- **Backend**: Python, FastAPI, Uvicorn
+- **UI**: Streamlit with real-time chat interface
+- **Memory**: SQLite for conversation persistence
+- **Evaluation**: Custom hallucination and bias detection
+- **Tools**: Web search, calculations, code execution
 
 ## 🏗️ Architecture
 
@@ -70,79 +101,116 @@ This is a **complete, production-ready RAG system** built by a senior AI archite
 
 ## 🚀 Quick Start
 
-### Installation
-
+### 1. Clone and Install
 ```bash
-# Clone the repository
-git clone <repository-url>
-cd advanced-rag-system
-
-# Install dependencies
+git clone https://github.com/yourusername/advanced-multi-agent-rag.git
+cd advanced-multi-agent-rag
 pip install -r requirements.txt
-
-# Set environment variables (optional)
-export OPENAI_API_KEY="your-openai-key"
-export ANTHROPIC_API_KEY="your-anthropic-key"
 ```
 
-### Basic Usage
-
+### 2. Configure Environment
 ```bash
-# Run interactive demo
-python -m src.main
-
-# Run API server
-python -m src.main api
-
-# Run complete examples
-python examples/complete_rag_examples.py
+cp .env.example .env
+# Edit .env and add your OpenAI API key:
+# OPENAI_API_KEY=your_openai_api_key_here
 ```
 
-### API Usage
+### 3. Run the System
 
+**Option 1: API Server**
+```bash
+python start_server.py
+# Access API at http://localhost:8000
+# Interactive docs at http://localhost:8000/docs
+```
+
+**Option 2: Streamlit UI**
+```bash
+streamlit run streamlit_app.py
+# Access UI at http://localhost:8501
+```
+
+**Option 3: Multi-Agent Demo**
+```bash
+python run_multi_agent_demo.py
+```
+
+**Option 4: Docker**
+```bash
+docker-compose up -d
+# API: http://localhost:8000
+# UI: http://localhost:8501
+```
+
+## 🤖 Multi-Agent System Usage
+
+### **Planning and Orchestration**
 ```python
-import asyncio
-from src.rag_orchestrator import rag_orchestrator
+from src.agents.multi_agent_orchestrator import multi_agent_orchestrator
 
-async def main():
-    # Initialize system
-    await rag_orchestrator.initialize()
-    
-    # Ingest documents
-    from pathlib import Path
-    document = await rag_orchestrator.ingest_document(
-        Path("research_paper.pdf")
-    )
-    
-    # Query the system
-    response = await rag_orchestrator.query(
-        "What are the main findings of this research?"
-    )
-    
-    print(f"Answer: {response.answer}")
-    print(f"Confidence: {response.confidence_score}")
-    print(f"Sources: {len(response.sources)}")
+# Process complex query with multi-agent system
+response = await multi_agent_orchestrator.process_query(
+    "What are the latest developments in AI healthcare and calculate the ROI?"
+)
 
-asyncio.run(main())
+print(f"Answer: {response.final_answer}")
+print(f"Agents used: {response.agent_responses.keys()}")
+print(f"Reasoning: {response.reasoning_chain}")
 ```
 
-### REST API
+### **Conversation Memory**
+```python
+from src.memory.conversation_memory import conversation_memory
 
-```bash
-# Start the API server
-python -m src.main api
+# Start conversation
+session_id = await conversation_memory.create_session()
 
-# Upload documents
-curl -X POST "http://localhost:8000/documents/upload" \
-     -F "file=@research_paper.pdf"
+# Add turns
+await conversation_memory.add_turn(
+    session_id, "What is diabetes?", "Diabetes is...", 0.9, ["medical_docs"], 1.2
+)
 
-# Query the system
-curl -X POST "http://localhost:8000/query" \
-     -H "Content-Type: application/json" \
-     -d '{"query": "What are the main findings?"}'
-
-# API Documentation available at: http://localhost:8000/docs
+# Get history
+history = await conversation_memory.get_conversation_context(session_id)
 ```
+
+### **Tool Usage**
+```python
+from src.agents.tool_agent import ToolAgent
+
+tool_agent = ToolAgent()
+
+# Web search
+result = await tool_agent.execute("Search for latest AI news")
+
+# Calculations
+result = await tool_agent.execute("Calculate 15% of 250")
+
+# Code execution
+result = await tool_agent.execute("Execute Python code to analyze data")
+```
+
+## 📊 API Endpoints
+
+### **Multi-Agent System**
+- `POST /multi-agent/query` - Process query with full agent orchestration
+- `GET /system/agents` - Get agent statistics and performance
+
+### **Conversation Management**
+- `POST /conversation/start` - Start new conversation session
+- `GET /conversation/{session_id}/history` - Get conversation history
+- `POST /conversation/{session_id}/end` - End conversation session
+
+### **Evaluation & Monitoring**
+- `POST /evaluation/hallucination` - Detect hallucinations in responses
+- `GET /analytics/dashboard` - Comprehensive system analytics
+
+### **Standard RAG**
+- `POST /query` - Standard RAG query with optional multi-agent
+- `POST /query/stream` - Real-time streaming responses
+- `POST /documents/upload` - Upload and process documents
+- `GET /documents` - List processed documents
+- `GET /health` - System health check
 
 ## 📊 Performance Benchmarks
 
@@ -308,13 +376,59 @@ requirements.txt          # Dependencies
 
 This project is licensed under the MIT License - see the LICENSE file for details.
 
-## 🤝 Support
+## 🤝 Contributing
+
+We welcome contributions! Please see our [Contributing Guide](CONTRIBUTING.md) for details.
+
+### Development Setup
+```bash
+# Clone the repository
+git clone https://github.com/yourusername/advanced-multi-agent-rag.git
+cd advanced-multi-agent-rag
+
+# Install development dependencies
+make install-dev
+
+# Run tests
+make test
+
+# Format code
+make format
+
+# Run linting
+make lint
+```
+
+### Reporting Issues
+Please use our [issue templates](.github/ISSUE_TEMPLATE/) when reporting bugs or requesting features.
+
+## 📄 License
+
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+
+## 🌟 Star History
+
+[![Star History Chart](https://api.star-history.com/svg?repos=yourusername/advanced-multi-agent-rag&type=Date)](https://star-history.com/#yourusername/advanced-multi-agent-rag&Date)
+
+## 🙏 Acknowledgments
+
+- [LangChain](https://github.com/langchain-ai/langchain) for the multi-agent framework
+- [OpenAI](https://openai.com/) for GPT-4 API
+- [ChromaDB](https://github.com/chroma-core/chroma) for vector storage
+- [RAGAS](https://github.com/explodinggradients/ragas) for evaluation metrics
+- [Streamlit](https://streamlit.io/) for the user interface
+
+## 📞 Support
 
 For questions, issues, or contributions:
-- Create an issue on GitHub
-- Review the documentation at `/docs`
-- Check the examples in `examples/`
+- 📧 Email: your.email@example.com
+- 💬 GitHub Issues: [Create an issue](https://github.com/yourusername/advanced-multi-agent-rag/issues)
+- 📖 Documentation: [docs/](docs/)
+- 🐛 Bug Reports: [Bug Report Template](.github/ISSUE_TEMPLATE/bug_report.md)
+- 💡 Feature Requests: [Feature Request Template](.github/ISSUE_TEMPLATE/feature_request.md)
 
 ---
 
-**Built with ❤️ by a Senior AI Architect for Production Use**
+**Built with ❤️ for the AI Community**
+
+*This project demonstrates advanced RAG techniques, multi-agent systems, and production-ready AI engineering practices. Perfect for researchers, developers, and enterprises looking to implement sophisticated AI-powered question-answering systems.*

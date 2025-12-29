@@ -2,6 +2,7 @@
 .env
 .env.local
 .env.production
+.env.development
 
 # Python
 __pycache__/
@@ -32,6 +33,7 @@ env/
 ENV/
 env.bak/
 venv.bak/
+.venv/
 
 # IDE
 .vscode/
@@ -39,6 +41,8 @@ venv.bak/
 *.swp
 *.swo
 *~
+.spyderproject
+.spyproject
 
 # OS
 .DS_Store
@@ -49,11 +53,18 @@ venv.bak/
 ehthumbs.db
 Thumbs.db
 
-# Data and cache directories
+# Data and runtime directories
 data/
+logs/
 *.db
 *.sqlite3
 *.log
+
+# Model files (too large for git)
+models/
+*.pkl
+*.joblib
+*.model
 
 # Temporary files
 tmp/
@@ -63,6 +74,20 @@ temp/
 # API keys and secrets
 config/secrets.json
 secrets/
+.secrets
 
 # ChromaDB
 chroma.sqlite3
+
+# Jupyter Notebooks checkpoints
+.ipynb_checkpoints/
+
+# pytest
+.pytest_cache/
+.coverage
+htmlcov/
+
+# mypy
+.mypy_cache/
+.dmypy.json
+dmypy.json

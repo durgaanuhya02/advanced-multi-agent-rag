@@ -15,6 +15,9 @@ from pydantic import BaseModel, Field
 import uvicorn
 
 from ..rag_orchestrator import rag_orchestrator
+from ..agents.multi_agent_orchestrator import multi_agent_orchestrator
+from ..memory.conversation_memory import conversation_memory
+from ..evaluation.hallucination_detector import hallucination_detector
 from ..config import config
 from ..analytics import analytics_dashboard
 
@@ -28,9 +31,14 @@ logger = logging.getLogger(__name__)
 # Pydantic models for API
 class QueryRequest(BaseModel):
     query: str = Field(..., description="The question to ask")
+    session_id: Optional[str] = Field(None, description="Conversation session ID")
+    use_multi_agent: bool = Field(True, description="Use multi-agent system")
     max_chunks: Optional[int] = Field(None, description="Maximum number of chunks to retrieve")
+    max_tokens: Optional[int] = Field(1000, description="Maximum response tokens")
     filters: Optional[Dict[str, Any]] = Field(None, description="Filters for document search")
     enable_reranking: bool = Field(True, description="Enable cross-encoder reranking")
+    include_reasoning: bool = Field(False, description="Include reasoning chain")
+    detect_hallucination: bool = Field(True, description="Run hallucination detection")
     stream: bool = Field(False, description="Stream the response")
 
 class QueryResponse(BaseModel):
@@ -40,6 +48,10 @@ class QueryResponse(BaseModel):
     confidence_score: float
     processing_time: float
     reasoning_steps: List[str]
+    session_id: Optional[str] = None
+    system_type: str = "standard"
+    hallucination_check: Optional[Dict[str, Any]] = None
+    metadata: Dict[str, Any] = {}
 
 class DocumentInfo(BaseModel):
     id: str
@@ -433,6 +445,128 @@ async def export_analytics_data(format: str = "json"):
     except Exception as e:
         logger.error(f"Failed to export analytics: {e}")
         raise HTTPException(status_code=500, detail=str(e))
+
+# Multi-Agent System Endpoints
+@app.post("/multi-agent/query", response_model=QueryResponse)
+async def multi_agent_query(request: QueryRequest):
+    """Query using the multi-agent system."""
+    if not request.query.strip():
+        raise HTTPException(status_code=400, detail="Query cannot be empty")
+    
+    try:
+        start_time = time.time()
+        
+        # Use multi-agent system
+        response = await multi_agent_orchestrator.process_query(request.query)
+        
+        # Add to conversation if session provided
+        if request.session_id:
+            await conversation_memory.add_turn(
+                request.session_id,
+                request.query,
+                response.final_answer,
+                response.confidence,
+                response.sources_used,
+                response.total_execution_time
+            )
+        
+        # Hallucination detection
+        hallucination_result = None
+        if request.detect_hallucination and response.success:
+            sources = []
+            for agent_response in response.agent_responses.values():
+                if agent_response.success and isinstance(agent_response.result, dict):
+                    if "sources" in agent_response.result:
+                        sources.extend(agent_response.result["sources"])
+            
+            hallucination_result = await hallucination_detector.detect_hallucination(
+                request.query, response.final_answer, sources
+            )
+        
+        return QueryResponse(
+            query=request.query,
+            answer=response.final_answer,
+            sources=[],  # Multi-agent sources are complex, simplified here
+            confidence_score=response.confidence,
+            processing_time=response.total_execution_time,
+            reasoning_steps=response.reasoning_chain if request.include_reasoning else [],
+            session_id=request.session_id,
+            system_type="multi_agent",
+            hallucination_check=hallucination_result.__dict__ if hallucination_result else None,
+            metadata={
+                "agents_used": list(response.agent_responses.keys()),
+                "plan_complexity": response.execution_plan.estimated_complexity if response.execution_plan else 0,
+                "total_tasks": len(response.execution_plan.sub_tasks) if response.execution_plan else 0
+            }
+        )
+        
+    except Exception as e:
+        logger.error(f"Multi-agent query failed: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+# Conversation Management Endpoints
+@app.post("/conversation/start")
+async def start_conversation(user_id: Optional[str] = None):
+    """Start new conversation session."""
+    try:
+        session_id = await conversation_memory.create_session(user_id=user_id)
+        return {
+            "session_id": session_id,
+            "message": "Conversation session started successfully"
+        }
+    except Exception as e:
+        logger.error(f"Conversation start failed: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/conversation/{session_id}/history")
+async def get_conversation_history(session_id: str, max_turns: int = 10):
+    """Get conversation history for session."""
+    try:
+        context = await conversation_memory.get_conversation_context(session_id, max_turns)
+        return context
+    except Exception as e:
+        logger.error(f"Conversation history retrieval failed: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/conversation/{session_id}/end")
+async def end_conversation(session_id: str):
+    """End conversation session."""
+    try:
+        await conversation_memory.end_session(session_id)
+        return {"message": f"Conversation session {session_id} ended successfully"}
+    except Exception as e:
+        logger.error(f"Conversation end failed: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+# Evaluation Endpoints
+@app.post("/evaluation/hallucination")
+async def evaluate_hallucination(
+    query: str,
+    response: str,
+    sources: List[Dict[str, Any]]
+):
+    """Evaluate response for potential hallucinations."""
+    try:
+        result = await hallucination_detector.detect_hallucination(query, response, sources)
+        return result.__dict__
+    except Exception as e:
+        logger.error(f"Hallucination evaluation failed: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/system/agents")
+async def get_agent_stats():
+    """Get multi-agent system statistics."""
+    try:
+        return multi_agent_orchestrator.get_system_stats()
+    except Exception as e:
+        logger.error(f"Agent stats retrieval failed: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
 
 # Root endpoint
 @app.get("/")
